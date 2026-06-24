@@ -1,0 +1,124 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Ultrasonic Sensor 1 (Start)
+#define trig1 7
+#define echo1 8
+
+// Ultrasonic Sensor 2 (Stop)
+#define trig2 9
+#define echo2 10
+
+// LED and Buzzer
+#define LED 5
+#define BUZZER 6
+
+// Distance between sensors in meters (20 cm)
+float sensorDistance = 0.20;
+
+unsigned long startTime = 0;
+unsigned long stopTime = 0;
+
+bool objectDetected = false;
+
+// Function to measure distance
+float readDistance(int trigPin, int echoPin) {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  long duration = pulseIn(echoPin, HIGH, 30000);
+
+  if (duration == 0) return 999;
+
+  float distance = duration * 0.0343 / 2;
+  return distance;
+}
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(trig1, OUTPUT);
+  pinMode(echo1, INPUT);
+
+  pinMode(trig2, OUTPUT);
+  pinMode(echo2, INPUT);
+
+  pinMode(LED, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  digitalWrite(LED, LOW);
+  digitalWrite(BUZZER, LOW);
+
+  lcd.init();
+  lcd.backlight();
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("Speed Meter");
+  delay(2000);
+}
+
+void loop() {
+
+  float d1 = readDistance(trig1, echo1);
+  float d2 = readDistance(trig2, echo2);
+
+  // Start detection
+  if (d1 < 10 && !objectDetected) {
+    startTime = millis();
+    objectDetected = true;
+
+    Serial.println("Start Detected");
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Start Detect");
+  }
+
+  // Stop detection
+  if (d2 < 10 && objectDetected) {
+
+    stopTime = millis();
+
+    float timeTaken = (stopTime - startTime) / 1000.0;
+
+    if (timeTaken > 0) {
+
+      float speed = sensorDistance / timeTaken;
+
+      Serial.print("Time: ");
+      Serial.print(timeTaken);
+      Serial.print(" s  Speed: ");
+      Serial.print(speed);
+      Serial.println(" m/s");
+
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("Speed:");
+      lcd.print(speed, 2);
+
+      lcd.setCursor(0, 1);
+      lcd.print("m/s");
+
+      // Threshold = 3 m/s
+      if (speed > 3.0) {
+        digitalWrite(LED, HIGH);
+        digitalWrite(BUZZER, HIGH);
+      } else {
+        digitalWrite(LED, LOW);
+        digitalWrite(BUZZER, LOW);
+      }
+    }
+
+    delay(2000);
+
+    objectDetected = false;
+  }
+
+  delay(50);
+}
